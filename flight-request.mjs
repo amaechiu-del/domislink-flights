@@ -83,10 +83,13 @@ export function mountFlightRequest(doc=document){
    catch{get('saved-state').textContent='A saved draft could not be read. It was not changed.'}
   }catch{get('saved-state').textContent='Browser storage unavailable.';get('restore-request').disabled=get('clear-request').disabled=true;}
  };
+ const comparisonReady=['comparison-options','comparison-count','comparison-title','comparison-status','add-comparison','download-comparison','clear-comparison'].every(id=>get(id));
  const comparisonSay=message=>get('comparison-status').textContent=message;
  const comparisonRead=()=>decodeComparison(localStorage.getItem(COMPARISON_KEY));
  const comparisonWrite=requests=>localStorage.setItem(COMPARISON_KEY,JSON.stringify({version:1,requests}));
  const comparisonRender=()=>{
+  if(!comparisonReady)return;
+  get('add-comparison').disabled=false;
   const list=get('comparison-options');list.replaceChildren();
   get('download-comparison').disabled=true;get('clear-comparison').disabled=true;
   try{
@@ -108,6 +111,7 @@ export function mountFlightRequest(doc=document){
    });
   }catch{get('comparison-count').textContent='Comparison storage is unavailable or unreadable. Saved data was not changed.';get('clear-comparison').disabled=false;}
  };
+ if(comparisonReady){
  get('add-comparison').onclick=()=>{
   if(!draft)return;
   try{const next=addComparison(comparisonRead(),draft);comparisonWrite(next);comparisonRender();comparisonSay('Enquiry added. No booking or fare confirmed.');get('comparison-title').focus();}
@@ -123,6 +127,7 @@ export function mountFlightRequest(doc=document){
    a.href=url;a.download='DomisLink-AirTicket-comparison.txt';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);comparisonSay('Comparison downloaded. No ticket issued.');
   }catch{comparisonSay('Unable to read comparison. No download generated.');}
  };
+ }
  const invalidate=()=>{draft=null;get('request-preview').hidden=true;get('request-text').textContent='';previewSay('');say('')};
  function setTrip(next){
   trip=next;tabs.forEach(b=>{const active=b.dataset.type===trip;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))});

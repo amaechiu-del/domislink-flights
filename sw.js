@@ -1,4 +1,4 @@
-const CACHE_NAME='domislink-flights-request-v4';
+const CACHE_NAME='domislink-flights-request-v5';
 const STATIC_ASSETS=['/','/index.html','/manifest.json','/flight-request.mjs','/icon.svg'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(STATIC_ASSETS.map(path=>new Request(path,{cache:'reload',credentials:'omit'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('domislink-flights-')&&key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));

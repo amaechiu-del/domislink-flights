@@ -11,6 +11,10 @@ const requests=[];
 const server=createServer((req,res)=>{
  const p=new URL(req.url,'http://localhost').pathname;
  requests.push(p);
+ if(p==='/legacy-shell'){
+  const html=readFileSync(resolve(root,'index.html'),'utf8').replace(/<button id="add-comparison"[^>]*>.*?<\/button>/s,'').replace(/<section id="comparison"[^>]*>.*?<\/section>/s,'');
+  res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;
+ }
  const target=p==='/'?resolve(root,'index.html'):resolve(root,'.'+decodeURIComponent(p));
  try{if(!target.startsWith(root+'/')||!statSync(target).isFile())throw Error();res.writeHead(200,{'Content-Type':mime[extname(target)]||'text/plain'});res.end(readFileSync(target))}
  catch{res.writeHead(404,{'Content-Type':'text/html'});res.end(readFileSync(resolve(root,'404.html')))}
@@ -84,7 +88,7 @@ try{
  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).to,DRAFT_KEY),'London (LHR)');
  pass('three local options, duplicate/limit controls, mobile reload, download and isolated removal');
  await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const cacheInfo=await page.evaluate(async()=>({names:await caches.keys(),paths:(await (await caches.open('domislink-flights-request-v4')).keys()).map(r=>new URL(r.url).pathname).sort()}));
+ const cacheInfo=await page.evaluate(async()=>({names:await caches.keys(),paths:(await (await caches.open('domislink-flights-request-v5')).keys()).map(r=>new URL(r.url).pathname).sort()}));
  assert.deepEqual(cacheInfo.paths,['/','/flight-request.mjs','/icon.svg','/index.html','/manifest.json']);assert.ok(cacheInfo.names.includes('unrelated-cache'));assert.ok(!cacheInfo.names.includes('domislink-flights-v2'));
  assert.equal(await page.evaluate(()=>localStorage.getItem('domislink_memory')),'existing opaque browser data');
  await page.context().setOffline(true);await page.reload();assert.match(await page.locator('#comparison-count').textContent(),/2 of 3/);await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();await page.getByRole('heading',{name:'Your flight enquiry draft'}).waitFor();await page.context().setOffline(false);
@@ -94,6 +98,8 @@ try{
  await page.evaluate(key=>localStorage.setItem(key,'unreadable'),COMPARISON_KEY);await page.reload();assert.match(await page.locator('#comparison-count').textContent(),/unreadable/);
  await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();await page.getByRole('button',{name:'Add to comparison'}).click();assert.equal(await page.evaluate(key=>localStorage.getItem(key),COMPARISON_KEY),'unreadable');
  pass('explicit clear and corrupt comparison preservation');
+ await page.goto(base+'/legacy-shell');await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();assert.match(await page.locator('#request-text').textContent(),/FLIGHT ENQUIRY ONLY/);
+ pass('older cached shell with newer script preserves original planner');
  assert.equal(requests.some(p=>p.startsWith('/api/')),false);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  pass('no payment, external API or automatic message requests; no browser errors');
  console.log('AirTicket browser acceptance:',count+'/'+count);

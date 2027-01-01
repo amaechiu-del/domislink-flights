@@ -313,13 +313,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,h2
  <h2 id="preview-title" tabindex="-1">Your flight enquiry draft</h2>
  <p class="request-note">Review the information. It is a request only; obtain actual schedules, availability, total fare and terms from your chosen provider.</p>
  <pre id="request-text"></pre>
- <div class="request-actions"><button id="share-request" type="button">Share / copy request</button><button id="download-request" type="button">Download text</button><button id="save-request" type="button">Save draft on this device</button><button id="add-comparison" type="button">Add to comparison</button></div><p id="preview-status" role="status" aria-live="polite"></p>
+ <div class="request-actions"><button id="share-request" type="button">Share / copy request</button><button id="download-request" type="button">Download text</button><button id="save-request" type="button">Save draft on this device</button><button id="add-comparison" type="button" disabled>Add to comparison</button></div><p id="preview-status" role="status" aria-live="polite"></p>
 </section>
 <section id="comparison" class="request-panel" aria-labelledby="comparison-title">
  <h2 id="comparison-title" tabindex="-1">Compare flight enquiry options</h2>
  <p class="request-note">Prepare and add up to three alternatives. Compare your own dates, routes, passengers and cabin; these are not live schedules, fares or reservations. Options stay on this browser profile only; clear them on a shared device. Your single saved draft is separate.</p>
- <p id="comparison-count" aria-live="polite"></p><div id="comparison-options" class="comparison-grid"></div>
- <div class="request-actions"><button id="download-comparison" type="button">Download comparison</button><button id="clear-comparison" type="button">Clear comparison</button></div>
+ <p id="comparison-count" aria-live="polite">Loading local comparison…</p><div id="comparison-options" class="comparison-grid"></div>
+ <div class="request-actions"><button id="download-comparison" type="button" disabled>Download comparison</button><button id="clear-comparison" type="button" disabled>Clear comparison</button></div>
  <p id="comparison-status" role="status" aria-live="polite"></p>
 </section>
 <section id="saved" class="request-panel">
