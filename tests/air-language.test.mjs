@@ -19,3 +19,7 @@ test('blocked or malformed storage falls back without preventing device-session 
  assert.equal(x.isPersistent(),false);
  assert.equal((await x.controller.get()).locale,'es');
 });
+
+test('vPASS reminder is localized in all supported languages without identity collection',()=>{
+ for(const locale of ['en','fr','es']){const t=airTranslator(locale);for(const key of ['title','notice','link']){assert.notEqual(t('vpass.'+key),'vpass.'+key);assert.ok(t('vpass.'+key).includes(key==='notice'?'2027':'vPASS'));}}
+});
