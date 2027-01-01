@@ -1,21 +1,23 @@
-name: Deploy to Cloudflare Pages
-
+name: Verify native Cloudflare Pages release
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
+permissions:
+  contents: read
+  checks: read
 jobs:
-  deploy:
+  verify-native-pages:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: cloudflare/pages-action@v1
+      - uses: actions/setup-node@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: domislink-flights
-          directory: .
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          branch: main
-          wranglerVersion: '3'
+          node-version: 24
+      - run: node --test tests/native-pages-release.test.mjs
+      - name: Verify exact native Pages production deployment and assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/verify-native-pages-release.mjs

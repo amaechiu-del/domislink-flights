@@ -1,0 +1,27 @@
+name: Manual Cloudflare Pages recovery
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_recovery:
+        type: boolean
+        default: false
+        description: Confirm native Pages deployment is unavailable and a separately approved recovery is required
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && inputs.confirm_recovery == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/*.test.mjs
+      - uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: domislink-flights
+          directory: .
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          branch: main
+          wranglerVersion: '3'
