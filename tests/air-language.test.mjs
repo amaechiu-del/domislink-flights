@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createAirLanguage,airTranslator,AIR_LANGUAGE_KEY} from '../air-language.mjs';
+test('reviewed control locale uses isolated optional preference key',async()=>{
+ const prior=new Map([['domislink-flight-request-v1','old'],['domislink-flight-comparison-v1','options']]);
+ const storage={getItem:k=>prior.get(k),setItem:(k,v)=>prior.set(k,v)};
+ const x=createAirLanguage(storage);
+ assert.equal((await x.controller.get()).locale,'en');
+ assert.equal((await x.controller.set({locale:'fr'})).locale,'fr');
+ assert.equal(JSON.parse(prior.get(AIR_LANGUAGE_KEY)).locale,'fr');
+ assert.equal(prior.get('domislink-flight-request-v1'),'old');assert.equal(prior.get('domislink-flight-comparison-v1'),'options');
+ assert.equal((await createAirLanguage(storage).controller.get()).locale,'fr');
+ assert.equal(airTranslator('es')('remove',{n:2}),'Eliminar opción 2');
+});
+test('blocked or malformed storage falls back without preventing device-session choice',async()=>{
+ const x=createAirLanguage({getItem:()=>'{invalid',setItem:()=>{throw Error()}});
+ assert.equal((await x.controller.get()).locale,'en');
+ assert.equal((await x.controller.set({locale:'es'})).locale,'es');
+ assert.equal(x.isPersistent(),false);
+ assert.equal((await x.controller.get()).locale,'es');
+});

@@ -175,4 +175,4 @@ export function mountFlightRequest(doc=document){
   navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{get('offline-state').textContent='Offline planner prepared. You can reopen and edit a local draft without airline connectivity.';}).catch(()=>{get('offline-state').textContent='Offline preparation unavailable on this browser.';});
  }else get('offline-state').textContent='Offline reopening unavailable in this browser.';
 }
-if(typeof document!=='undefined')mountFlightRequest();
+if(typeof document!=='undefined'){mountFlightRequest();import('./air-language.mjs').then(m=>m.mountAirLanguage(document)).catch(()=>{});}

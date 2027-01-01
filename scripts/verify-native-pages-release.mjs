@@ -24,7 +24,7 @@ export function verifyNativeCheck(checks,sha){
  return null;
 }
 export async function verifyPublicAssets(fetcher=fetch,read=readFile){
- const paths=['index.html','flight-request.mjs','sw.js','manifest.json'];
+ const paths=['index.html','flight-request.mjs','sw.js','manifest.json','air-language.mjs','shared/registry-preferences/adoption.mjs','shared/registry-preferences/locales.mjs','shared/registry-preferences/preferences.mjs'];
  for(const path of paths){
   const expected=hash(await read(path));
   const response=await fetcher(PAGES_ORIGIN+'/'+(path==='index.html'?'':path),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});

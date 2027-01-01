@@ -88,8 +88,8 @@ try{
  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).to,DRAFT_KEY),'London (LHR)');
  pass('three local options, duplicate/limit controls, mobile reload, download and isolated removal');
  await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- const cacheInfo=await page.evaluate(async()=>({names:await caches.keys(),paths:(await (await caches.open('domislink-flights-request-v5')).keys()).map(r=>new URL(r.url).pathname).sort()}));
- assert.deepEqual(cacheInfo.paths,['/','/flight-request.mjs','/icon.svg','/index.html','/manifest.json']);assert.ok(cacheInfo.names.includes('unrelated-cache'));assert.ok(!cacheInfo.names.includes('domislink-flights-v2'));
+ const cacheInfo=await page.evaluate(async()=>({names:await caches.keys(),paths:(await (await caches.open('domislink-flights-request-v6')).keys()).map(r=>new URL(r.url).pathname).sort()}));
+ assert.deepEqual(cacheInfo.paths,['/','/air-language.mjs','/flight-request.mjs','/icon.svg','/index.html','/manifest.json','/shared/registry-preferences/adoption.mjs','/shared/registry-preferences/locales.mjs','/shared/registry-preferences/preferences.mjs']);assert.ok(cacheInfo.names.includes('unrelated-cache'));assert.ok(!cacheInfo.names.includes('domislink-flights-v2'));
  assert.equal(await page.evaluate(()=>localStorage.getItem('domislink_memory')),'existing opaque browser data');
  await page.context().setOffline(true);await page.reload();assert.match(await page.locator('#comparison-count').textContent(),/2 of 3/);await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();await page.getByRole('heading',{name:'Your flight enquiry draft'}).waitFor();await page.context().setOffline(false);
  pass('PWA caches only public static shell, removes its unsafe old cache, preserves unrelated storage, works offline');
@@ -100,6 +100,27 @@ try{
  pass('explicit clear and corrupt comparison preservation');
  await page.goto(base+'/legacy-shell');await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();assert.match(await page.locator('#request-text').textContent(),/FLIGHT ENQUIRY ONLY/);
  pass('older cached shell with newer script preserves original planner');
+ // New shell and preference adoption preserve the old request/comparison schemas and entered names.
+ await page.goto(base);await page.evaluate(key=>localStorage.removeItem(key),COMPARISON_KEY);
+ await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();await page.getByRole('button',{name:'Add to comparison'}).click();
+ const before=await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[DRAFT_KEY,COMPARISON_KEY]);
+ await page.getByLabel('Planner control language').selectOption('fr');await page.getByLabel('Destination (ville ou aéroport)').waitFor();
+ assert.equal(await page.getByLabel('Destination (ville ou aéroport)').inputValue(),'London (LHR)');assert.match(await page.locator('#request-text').textContent(),/FLIGHT ENQUIRY ONLY/);
+ await page.getByRole('button',{name:'Supprimer l’option 1'}).waitFor();
+ assert.deepEqual(await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[DRAFT_KEY,COMPARISON_KEY]),before);
+ await page.setViewportSize({width:320,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+ await page.context().setOffline(true);await page.reload();await page.getByLabel('Langue des commandes du planificateur').waitFor();await page.getByRole('button',{name:'Supprimer l’option 1'}).waitFor();
+ await page.getByLabel('Langue des commandes du planificateur').selectOption('es');await page.getByLabel('Destino (ciudad o aeropuerto)').waitFor();
+ await page.getByRole('button',{name:'Eliminar opción 1'}).waitFor();
+ await page.context().setOffline(false);
+ assert.deepEqual(await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[DRAFT_KEY,COMPARISON_KEY]),before);
+ pass('FR/ES controls, local preference, offline reload, unchanged English enquiry and storage');
+ const mixed=await browser.newPage({viewport:{width:320,height:900},serviceWorkers:'block'});
+ await mixed.route('**/air-language.mjs',route=>route.abort());await mixed.goto(base+'/legacy-shell');
+ await mixed.getByRole('button',{name:'One way'}).click();await mixed.getByLabel('To (city or airport)').fill('Accra');await mixed.getByLabel('Departure').fill(dep);await mixed.getByRole('button',{name:'Prepare flight request'}).click();
+ assert.match(await mixed.locator('#request-text').textContent(),/FLIGHT ENQUIRY ONLY/);await mixed.close();
+ pass('mixed cached shell works with missing optional preference assets');
+
  assert.equal(requests.some(p=>p.startsWith('/api/')),false);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  pass('no payment, external API or automatic message requests; no browser errors');
  console.log('AirTicket browser acceptance:',count+'/'+count);

@@ -11,7 +11,7 @@ test('only exact trusted Cloudflare project production success is accepted',()=>
 test('asset evidence fails if content or response does not match exact source',async()=>{
  const fakeRead=async path=>Buffer.from('file:'+path);
  const good=async url=>new Response('file:'+(new URL(url).pathname.slice(1)||'index.html'));
- assert.equal(await verifyPublicAssets(good,fakeRead),4);
+ assert.equal(await verifyPublicAssets(good,fakeRead),8);
  await assert.rejects(verifyPublicAssets(async()=>new Response('wrong'),fakeRead),/does not match/);
  await assert.rejects(verifyPublicAssets(async()=>new Response('blocked',{status:503}),fakeRead),/unavailable/);
 });
