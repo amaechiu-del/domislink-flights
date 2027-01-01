@@ -1,0 +1,25 @@
+name: AirTicket request planner validation
+on:
+  pull_request:
+  push:
+    branches: [fix/airticket-request-safety]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tests/*.test.mjs
+      - run: node --check flight-request.mjs && node --check sw.js
+      - name: Install isolated portable browser
+        run: npm install --prefix "$RUNNER_TEMP/airticket-browser" --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@143.0.4
+      - name: Exercise actual public planner
+        run: |
+          export AIRTICKET_PLAYWRIGHT="$RUNNER_TEMP/airticket-browser/node_modules/playwright-core/index.mjs"
+          export AIRTICKET_CHROMIUM="$(node -e "require(process.env.RUNNER_TEMP+'/airticket-browser/node_modules/@sparticuz/chromium').executablePath().then(console.log)")"
+          node scripts/check-flight-request-browser.mjs

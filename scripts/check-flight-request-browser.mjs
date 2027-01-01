@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync,statSync} from 'node:fs';
+import {resolve,extname} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {localDate,DRAFT_KEY} from '../flight-request.mjs';
+const {chromium}=await import(pathToFileURL(process.env.AIRTICKET_PLAYWRIGHT).href);
+const browser=await chromium.launch({executablePath:process.env.AIRTICKET_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
+const root=resolve('.'),mime={'.html':'text/html','.json':'application/manifest+json','.mjs':'text/javascript','.js':'text/javascript','.svg':'image/svg+xml'};
+const requests=[];
+const server=createServer((req,res)=>{
+ const p=new URL(req.url,'http://localhost').pathname;
+ requests.push(p);
+ const target=p==='/'?resolve(root,'index.html'):resolve(root,'.'+decodeURIComponent(p));
+ try{if(!target.startsWith(root+'/')||!statSync(target).isFile())throw Error();res.writeHead(200,{'Content-Type':mime[extname(target)]||'text/plain'});res.end(readFileSync(target))}
+ catch{res.writeHead(404,{'Content-Type':'text/html'});res.end(readFileSync(resolve(root,'404.html')))}
+});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+const base='http://127.0.0.1:'+server.address().port;
+let count=0;
+const pass=label=>{count++;console.log('PASS',label)};
+const offset=n=>{const d=new Date();d.setDate(d.getDate()+n);return localDate(d)};
+try{
+ const page=await browser.newPage({viewport:{width:320,height:900},isMobile:true,hasTouch:true,acceptDownloads:true});
+ const errors=[],external=[];page.on('pageerror',error=>errors.push(error.message));page.on('request',r=>{if(!r.url().startsWith(base))external.push(new URL(r.url()).origin)});
+ await page.goto(base+'/seed');
+ await page.evaluate(async()=>{await caches.open('domislink-flights-v2');await caches.open('unrelated-cache');localStorage.setItem('domislink_memory','existing opaque browser data')});
+ await page.goto(base);
+ await page.getByRole('heading',{name:/Plan your next flight/}).waitFor();
+ for(const width of [320,360,390,768,1440]){
+  await page.setViewportSize({width,height:900});
+  const d=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+  assert.ok(d.scroll<=d.width+1,'overflow '+width+'px '+JSON.stringify(d));
+ }
+ assert.equal(await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link').count(),4);
+ assert.ok(await page.getByRole('navigation',{name:'Main navigation'}).isVisible());
+ pass('public planner mobile/desktop fits; all navigation visible');
+ const dep=offset(7),ret=offset(14);
+ await page.getByLabel('To (city or airport)').fill('Lagos');
+ await page.getByLabel('Departure').fill(dep);await page.getByLabel('Return').fill(ret);
+ await page.getByRole('button',{name:'Prepare flight request'}).click();
+ assert.match(await page.locator('#flight-status').textContent(),/must be different/);
+ assert.equal(await page.locator('#request-preview').isVisible(),false);
+ await page.getByLabel('To (city or airport)').fill('London (LHR)');
+ await page.getByLabel('Return').fill(offset(6));
+ await page.getByRole('button',{name:'Prepare flight request'}).click();assert.match(await page.locator('#flight-status').textContent(),/Return must be on or after/);
+ await page.getByLabel('Return').fill(ret);await page.getByLabel('Departure').fill(offset(-1));
+ await page.getByRole('button',{name:'Prepare flight request'}).click();assert.match(await page.locator('#flight-status').textContent(),/Departure cannot be in the past/);
+ await page.getByLabel('Departure').fill(dep);
+ pass('same city, reversed return and past departure rejected');
+ await page.getByLabel('Passengers').selectOption('4');await page.getByLabel('Cabin').selectOption('C');
+ await page.getByRole('button',{name:'Prepare flight request'}).click();
+ await page.getByRole('heading',{name:'Your flight enquiry draft'}).waitFor();
+ const draft=await page.locator('#request-text').textContent();assert.match(draft,/Lagos → London \(LHR\)/);assert.ok(draft.includes('Departure: '+dep));assert.ok(draft.includes('Return: '+ret));assert.match(draft,/Passengers: 4 adults/);assert.match(draft,/Cabin: Business/);assert.match(draft,/FLIGHT ENQUIRY ONLY/);assert.doesNotMatch(draft,/₦|Qatar Airways|Emirates/);
+ assert.equal(await page.locator('#preview-title').evaluate(e=>document.activeElement===e),true);
+ pass('actual requested round-trip dates, party and cabin; no synthetic itinerary or fare');
+ await page.getByRole('button',{name:'One way'}).click();
+ assert.equal(await page.getByLabel('Return').isDisabled(),true);assert.equal(await page.locator('#request-preview').isVisible(),false);
+ await page.getByRole('button',{name:'Prepare flight request'}).click();assert.doesNotMatch(await page.locator('#request-text').textContent(),/Return:/);
+ await page.getByRole('button',{name:'Save draft on this device'}).click();await page.getByText('Draft saved only on this device.').waitFor();
+ const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),DRAFT_KEY);assert.equal(saved.returnDate,null);assert.equal(saved.trip,'oneway');
+ await page.reload();await page.getByRole('button',{name:'Restore saved draft'}).click();
+ assert.equal(await page.getByLabel('To (city or airport)').inputValue(),'London (LHR)');assert.equal(await page.getByLabel('Passengers').inputValue(),'4');assert.equal(await page.getByLabel('Return').isDisabled(),true);
+ pass('one-way excludes old return; explicitly saved draft restored after reload');
+ await page.getByRole('button',{name:'Prepare flight request'}).click();await page.evaluate(()=>{Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.shared=payload}})});
+ await page.getByRole('button',{name:'Share / copy request'}).click();assert.match(await page.evaluate(()=>window.shared.text),/FLIGHT ENQUIRY ONLY/);
+ const d=page.waitForEvent('download');await page.getByRole('button',{name:'Download text'}).click();const downloaded=await d;assert.match(readFileSync(await downloaded.path(),'utf8'),/not a reservation, ticket, price quote, or payment confirmation/);
+ pass('native share and downloadable draft require explicit action; no booking confirmation');
+ await page.getByLabel('To (city or airport)').fill('Paris');assert.equal(await page.locator('#request-preview').isVisible(),false);
+ await page.getByRole('button',{name:'Prepare flight request'}).click();page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'Save draft on this device'}).click();
+ assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).to,DRAFT_KEY),'London (LHR)');
+ pass('field edits invalidate preview; declining overwrite preserves earlier saved request');
+ await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ const cacheInfo=await page.evaluate(async()=>({names:await caches.keys(),paths:(await (await caches.open('domislink-flights-request-v3')).keys()).map(r=>new URL(r.url).pathname).sort()}));
+ assert.deepEqual(cacheInfo.paths,['/','/flight-request.mjs','/icon.svg','/index.html','/manifest.json']);assert.ok(cacheInfo.names.includes('unrelated-cache'));assert.ok(!cacheInfo.names.includes('domislink-flights-v2'));
+ assert.equal(await page.evaluate(()=>localStorage.getItem('domislink_memory')),'existing opaque browser data');
+ await page.context().setOffline(true);await page.reload();await page.getByRole('button',{name:'Restore saved draft'}).click();await page.getByRole('button',{name:'Prepare flight request'}).click();await page.getByRole('heading',{name:'Your flight enquiry draft'}).waitFor();await page.context().setOffline(false);
+ pass('PWA caches only public static shell, removes its unsafe old cache, preserves unrelated storage, works offline');
+ assert.equal(requests.some(p=>p.startsWith('/api/')),false);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ pass('no payment, external API or automatic message requests; no browser errors');
+ console.log('AirTicket browser acceptance:',count+'/'+count);
+}finally{await browser.close();server.close()}
