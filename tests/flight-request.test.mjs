@@ -36,3 +36,15 @@ test('public landing, alternate entry, and manifest contain no unverified provid
  const sw=read('sw.js');new Script(sw);assert.match(sw,/STATIC_ASSETS/);assert.doesNotMatch(sw,/cache\.put\(request|cache\.put\(event\.request/);
  assert.match(read('404.html'),/No live booking API/);
 });
+
+test('comparison has exact schema and deduplicates, caps and preserves the existing draft',async()=>{
+ const {decodeComparison,addComparison,formatComparison}=await import('../flight-request.mjs');
+ const first=validateFlightRequest(req,{today}),second=validateFlightRequest({...req,to:'Accra'},{today}),third=validateFlightRequest({...req,to:'Nairobi'},{today});
+ assert.deepEqual(decodeComparison(null),[]);
+ let options=addComparison([],first);assert.throws(()=>addComparison(options,first),/already/);
+ options=addComparison(addComparison(options,second),third);assert.equal(options.length,3);
+ assert.throws(()=>addComparison(options,validateFlightRequest({...req,to:'Paris'},{today})),/maximum/);
+ const raw=JSON.stringify({version:1,requests:options});assert.deepEqual(decodeComparison(raw),options);
+ for(const invalid of ['bad',JSON.stringify({version:1,requests:[first,first]}),JSON.stringify({version:1,requests:[{...first,passport:'private'}]}),JSON.stringify({version:1,requests:options,account:'x'})])assert.throws(()=>decodeComparison(invalid));
+ assert.match(formatComparison(options),/OPTION 3/);assert.match(formatComparison(options),/not fares or bookings/);
+});

@@ -271,6 +271,7 @@ main.main-container{width:100%;max-width:1000px;margin:auto;padding:0 16px 32px}
 .request-panel,.help-panel{background:var(--mars-card);border:1px solid var(--mars-border);border-radius:12px;padding:20px;margin-top:16px;min-width:0}
 .request-panel h2,.help-panel h2{font-size:1.2rem;color:var(--mars-yellow)}
 .request-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;padding:12px;border-radius:8px;background:var(--mars-surface);font:1rem/1.6 system-ui}
+.comparison-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;margin:12px 0}.comparison-card{min-width:0;border:1px solid var(--mars-border);border-radius:12px;padding:12px}.comparison-card h3{font-size:1rem;overflow-wrap:anywhere}.comparison-remove{min-height:44px;width:100%;border:1px solid var(--mars-border);border-radius:8px;color:var(--mars-yellow);background:var(--mars-card);font:inherit;cursor:pointer}.comparison-remove:focus-visible{outline:2px solid var(--mars-yellow);outline-offset:2px}
 .request-note{font-size:.9rem;line-height:1.5;color:var(--mars-text-dim)}
 #flight-status{min-height:1.5em;margin-top:.8rem;font-weight:600}
 [hidden]{display:none!important}
@@ -312,7 +313,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,h2
  <h2 id="preview-title" tabindex="-1">Your flight enquiry draft</h2>
  <p class="request-note">Review the information. It is a request only; obtain actual schedules, availability, total fare and terms from your chosen provider.</p>
  <pre id="request-text"></pre>
- <div class="request-actions"><button id="share-request" type="button">Share / copy request</button><button id="download-request" type="button">Download text</button><button id="save-request" type="button">Save draft on this device</button></div><p id="preview-status" role="status" aria-live="polite"></p>
+ <div class="request-actions"><button id="share-request" type="button">Share / copy request</button><button id="download-request" type="button">Download text</button><button id="save-request" type="button">Save draft on this device</button><button id="add-comparison" type="button">Add to comparison</button></div><p id="preview-status" role="status" aria-live="polite"></p>
+</section>
+<section id="comparison" class="request-panel" aria-labelledby="comparison-title">
+ <h2 id="comparison-title" tabindex="-1">Compare flight enquiry options</h2>
+ <p class="request-note">Prepare and add up to three alternatives. Compare your own dates, routes, passengers and cabin; these are not live schedules, fares or reservations. Options stay on this browser profile only; clear them on a shared device. Your single saved draft is separate.</p>
+ <p id="comparison-count" aria-live="polite"></p><div id="comparison-options" class="comparison-grid"></div>
+ <div class="request-actions"><button id="download-comparison" type="button">Download comparison</button><button id="clear-comparison" type="button">Clear comparison</button></div>
+ <p id="comparison-status" role="status" aria-live="polite"></p>
 </section>
 <section id="saved" class="request-panel">
  <h2>Saved draft</h2><p class="request-note">Optional local storage on this browser profile only. Do not enter passport, payment, or contact details. A saved request does not hold a seat.</p>

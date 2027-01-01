@@ -1,4 +1,5 @@
 export const DRAFT_KEY='domislink-flight-request-v1';
+export const COMPARISON_KEY='domislink-flight-comparison-v1';
 const CABINS={M:'Economy',C:'Business',F:'First'};
 export function localDate(d=new Date()){
  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -49,6 +50,25 @@ export function formatFlightRequest(data){
   'This is not a reservation, ticket, price quote, or payment confirmation.'
  ].join('\n');
 }
+export function decodeComparison(raw){
+ if(raw===null)return [];
+ if(typeof raw!=='string'||raw.length>16000)throw Error('Comparison data is unreadable. It was not changed.');
+ let data;try{data=JSON.parse(raw)}catch{throw Error('Comparison data is unreadable. It was not changed.')}
+ if(data?.version!==1||Object.keys(data).sort().join(',')!=='requests,version'||!Array.isArray(data.requests)||data.requests.length>3)throw Error('Unrecognized comparison data.');
+ const requests=data.requests.map(request=>decodeSavedDraft(JSON.stringify(request)));
+ if(new Set(requests.map(request=>JSON.stringify(request))).size!==requests.length)throw Error('Duplicate saved options.');
+ return requests;
+}
+export function addComparison(requests,draft){
+ const checked=decodeComparison(JSON.stringify({version:1,requests}));
+ const candidate=decodeSavedDraft(JSON.stringify(draft));
+ if(checked.some(request=>JSON.stringify(request)===JSON.stringify(candidate)))throw Error('This enquiry is already in the comparison.');
+ if(checked.length>=3)throw Error('Compare a maximum of three enquiries. Remove one first.');
+ return [...checked,candidate];
+}
+export function formatComparison(requests){
+ return ['DomisLink AirTicket — Compare enquiry options (not fares or bookings)','',...requests.flatMap((request,index)=>['OPTION '+(index+1),formatFlightRequest(request),''])].join('\n');
+}
 export function mountFlightRequest(doc=document){
  const get=id=>doc.getElementById(id),form=get('flight-request-form'),tabs=[...doc.querySelectorAll('[data-type]')];
  let trip='roundtrip',draft=null;
@@ -62,6 +82,46 @@ export function mountFlightRequest(doc=document){
    try{const r=decodeSavedDraft(raw);get('saved-state').textContent='Saved on this device: '+r.from+' → '+r.to+' · '+r.departure;}
    catch{get('saved-state').textContent='A saved draft could not be read. It was not changed.'}
   }catch{get('saved-state').textContent='Browser storage unavailable.';get('restore-request').disabled=get('clear-request').disabled=true;}
+ };
+ const comparisonSay=message=>get('comparison-status').textContent=message;
+ const comparisonRead=()=>decodeComparison(localStorage.getItem(COMPARISON_KEY));
+ const comparisonWrite=requests=>localStorage.setItem(COMPARISON_KEY,JSON.stringify({version:1,requests}));
+ const comparisonRender=()=>{
+  const list=get('comparison-options');list.replaceChildren();
+  get('download-comparison').disabled=true;get('clear-comparison').disabled=true;
+  try{
+   const requests=comparisonRead();get('comparison-count').textContent=requests.length+' of 3 enquiry options saved on this device.';
+   get('download-comparison').disabled=!requests.length;get('clear-comparison').disabled=!requests.length;
+   requests.forEach((request,index)=>{
+    const item=doc.createElement('article');item.className='comparison-card';
+    const title=doc.createElement('h3');title.textContent='Option '+(index+1)+': '+request.from+' → '+request.to;
+    const details=doc.createElement('pre');details.textContent=formatFlightRequest(request);
+    const remove=doc.createElement('button');remove.type='button';remove.className='comparison-remove';remove.textContent='Remove option '+(index+1);
+    remove.onclick=()=>{
+     try{const latest=comparisonRead(),key=JSON.stringify(request),next=latest.filter(candidate=>JSON.stringify(candidate)!==key);
+      if(next.length===latest.length){comparisonRender();comparisonSay('Option already removed.');return}
+      comparisonWrite(next);comparisonRender();comparisonSay('Option removed from this browser.');
+      get('comparison-title').focus();
+     }catch{comparisonSay('Unable to remove option. Saved data was not overwritten.');}
+    };
+    item.append(title,details,remove);list.append(item);
+   });
+  }catch{get('comparison-count').textContent='Comparison storage is unavailable or unreadable. Saved data was not changed.';get('clear-comparison').disabled=false;}
+ };
+ get('add-comparison').onclick=()=>{
+  if(!draft)return;
+  try{const next=addComparison(comparisonRead(),draft);comparisonWrite(next);comparisonRender();comparisonSay('Enquiry added. No booking or fare confirmed.');get('comparison-title').focus();}
+  catch(error){comparisonSay(error.message||'Comparison could not be saved.');get('comparison-title').focus();}
+ };
+ get('clear-comparison').onclick=()=>{
+  if(!window.confirm('Remove only the saved comparison options from this browser?'))return;
+  try{localStorage.removeItem(COMPARISON_KEY);comparisonRender();comparisonSay('Comparison cleared.');}
+  catch{comparisonSay('Storage unavailable. No change made.');}
+ };
+ get('download-comparison').onclick=()=>{
+  try{const requests=comparisonRead();if(!requests.length)return;const url=URL.createObjectURL(new Blob([formatComparison(requests)],{type:'text/plain;charset=utf-8'}));const a=doc.createElement('a');
+   a.href=url;a.download='DomisLink-AirTicket-comparison.txt';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);comparisonSay('Comparison downloaded. No ticket issued.');
+  }catch{comparisonSay('Unable to read comparison. No download generated.');}
  };
  const invalidate=()=>{draft=null;get('request-preview').hidden=true;get('request-text').textContent='';previewSay('');say('')};
  function setTrip(next){
@@ -105,7 +165,7 @@ export function mountFlightRequest(doc=document){
   a.href=url;a.download='DomisLink-AirTicket-request.txt';doc.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   previewSay('Downloaded request only. No ticket issued.');
  };
- updateMin();savedState();
+ updateMin();savedState();comparisonRender();
  if('serviceWorker' in navigator&&window.isSecureContext){
   navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{get('offline-state').textContent='Offline planner prepared. You can reopen and edit a local draft without airline connectivity.';}).catch(()=>{get('offline-state').textContent='Offline preparation unavailable on this browser.';});
  }else get('offline-state').textContent='Offline reopening unavailable in this browser.';

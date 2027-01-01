@@ -19,3 +19,6 @@ The scoped service worker caches only five static same-origin resources and remo
 - Production deployment and hosted candidate acceptance still require the existing Cloudflare Pages project and exact reviewed source mapping. No Cloudflare resources, transaction data, DNS, credentials or other applications changed.
 
 Existing Cloudflare Pages project and prior main commit are the rollback reference. Promotion should retain the current project/custom domain and immutable candidate verification; never start a separate Pages/Workers project or override another application's mapping.
+
+### Local comparison of alternative enquiries
+The public planner supports up to three explicitly added, validated enquiry options in the separate versioned browser-local `domislink-flight-comparison-v1` key. It does not migrate, overwrite or expose the original single draft. It compares user-entered routes, dates, party and cabin only, not availability, price or reservation status. Duplicate/max-capacity handling, explicit removal/clear, corrupt-state preservation, offline persistence and text download are covered in the actual browser acceptance; no external service or outgoing message is used. The service worker version advances to v4 so existing installations receive the updated public-only static shell.
